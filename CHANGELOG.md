@@ -35,4 +35,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 [Unreleased]: https://github.com/mhdfy1988/dsh-skill-manager/compare/v0.1.4...HEAD
 [0.1.4]: https://github.com/mhdfy1988/dsh-skill-manager/compare/v0.1.0...v0.1.4
-[0.1.0]: https://github.com/mhdfy1988/dsh-skill-manager/releases/tag/v0.1.0
+[0.1.0]: https://github.com/mhdfy1988/dsh-skill-manager/tree/v0.1.0
