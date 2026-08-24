@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo",
+    "types": ["node"]
+  },
+  "files": [
+    "src/types.ts",
+    "src/skill-bundle.ts",
+    "src/skill-store.ts",
+    "src/index.ts"
+  ]
+}

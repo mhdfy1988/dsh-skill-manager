@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo",
+    "types": ["react"]
+  },
+  "files": [
+    "src/types.ts",
+    "src/client/styles.ts",
+    "src/client/index.tsx"
+  ]
+}
