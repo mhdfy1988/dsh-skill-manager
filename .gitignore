@@ -1,5 +1,6 @@
 node_modules/
 lib/
 artifacts/
+manual-test-packages/
 .test-home/
 *.tgz

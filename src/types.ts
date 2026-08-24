@@ -4,7 +4,7 @@ export const SKILL_MANAGER_ROUTE = '/skill-manager/api'
 export const SKILL_MANAGER_OWNER = 'dsh-skill-manager'
 export const OWNERSHIP_FILE = '.dsh-skill-manager.json'
 
-export type SkillLifecycleStatus = 'active' | 'disabled' | 'external'
+export type SkillLifecycleStatus = 'active' | 'disabled'
 
 export interface SkillManagerItem {
   name: string
@@ -12,8 +12,6 @@ export interface SkillManagerItem {
   source: string
   provider: string
   status: SkillLifecycleStatus
-  managed: boolean
-  effective: boolean
   modelInvocable: boolean
   userInvocable: boolean
   path?: string
@@ -22,8 +20,7 @@ export interface SkillManagerItem {
 }
 
 export interface SkillManagerSnapshot {
-  skills: SkillManagerItem[]
-  complete: boolean
+  managedSkills: SkillManagerItem[]
   activeRoot: string
   disabledRoot: string
 }

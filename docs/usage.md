@@ -14,6 +14,10 @@ dsh plugin --profile web add <dsh-skill-manager-版本.tgz>
 
 打开“设置 → 技能”：
 
+- “当前会话可用技能”读取当前选中会话的 Harness 官方 Skill 目录，只读展示预设、用户和项目来源合成后的可手动调用结果。
+- “管理器拥有的用户技能”只列出带管理器所有权标记的目录，并提供安装、更新、启停和卸载操作。
+- 没有选中会话时，页面明确提示先选择会话；这不影响管理器技能的生命周期操作。
+
 1. 点击“安装文件夹”，选择一个 Skill 文件夹；或点击“安装 ZIP”，选择压缩包。
 2. 管理器先在私有暂存目录解压并校验文件数量、大小、路径和 `SKILL.md` frontmatter。
 3. 校验通过后，Skill 被移动到 `<DSH_HOME>\skills\<name>`。
@@ -38,7 +42,9 @@ dsh plugin --profile web add <dsh-skill-manager-版本.tgz>
 - 停用：管理器把目录从 `<DSH_HOME>\skills` 移到 `<DSH_HOME>\skill-manager\disabled`，官方扫描器随后不再发现它。
 - 启用：管理器把自己的停用目录移回 `<DSH_HOME>\skills`。如果目标处已经出现同名目录，启用失败，不会覆盖。
 
-项目级 Skill 可能在某个会话中以更高优先级覆盖同名用户 Skill。管理器会在官方全局目录明确返回冲突时标记“被更高优先级覆盖”；Web 设置页没有具体会话作用域，未显示该标记不等于所有工作区都不存在同名覆盖，最终结果应以会话中的官方 Skill 菜单为准。
+“用户目录已启用”只说明文件已经回到官方用户 Skill 根目录。项目级或 Agent 预设 Skill 可能在某个会话中以更高优先级覆盖同名用户 Skill。切换到目标会话后，查看页面的“当前会话可用技能”区；它与 Harness 斜杠菜单使用同一个官方 `skill.list(sessionId)` 目录接口。
+
+安装、更新、启用、停用或卸载成功后，页面会同时刷新管理器清单和当前会话的官方目录，不需要退出设置页面。
 
 ## 5. 卸载 Skill
 
@@ -49,6 +55,8 @@ dsh plugin --profile web add <dsh-skill-manager-版本.tgz>
 ## 6. 更新管理器插件
 
 先构建或下载新版 `.tgz`，然后仍使用官方流程：
+
+每次发布必须递增 `package.json` 版本号。同版本号的 tarball 可能被 pnpm 锁文件判定为已经安装，无法可靠替换旧内容。
 
 ```powershell
 dsh plugin --profile web add <新版-dsh-skill-manager.tgz>
@@ -70,4 +78,5 @@ dsh plugin --profile web remove dsh-skill-manager
 - “已存在；安装不会覆盖”：检查用户 Skill 目录和停用目录，选择更新已有的管理器 Skill，或手工处理不属于管理器的同名目录。
 - 页面没有出现：确认 Profile 的 `dsh.profile.bundles` 中有 `dsh-skill-manager`，然后重启对应 Profile。
 - Skill 没有进入斜杠菜单：检查 `user-invocable` 是否为 `false`，并确认没有更高优先级的项目 Skill 覆盖同名条目。
-- 页面没有列出某个项目 Skill：第一版管理的是 Host 全局用户目录，不遍历历史工作区；进入对应工作区和会话后，以官方 Skill 菜单确认项目级结果。
+- “当前会话可用技能”是空白：先确认侧栏已经选中普通会话；子 Agent 会话不直接查询 Skill 目录，切回其父会话检查。
+- 页面没有列出某个项目 Skill：确认当前会话属于对应工作区，并检查该 Skill 是否允许用户调用；页面与斜杠菜单都只显示官方可手动调用目录。

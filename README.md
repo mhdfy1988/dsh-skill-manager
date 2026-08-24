@@ -2,19 +2,23 @@
 
 DSH Skill Manager 是 DeepSeek Harness 的独立技能管理器插件。它通过官方插件扩展点加入设置页，并管理官方文件系统 Skill 提供器已经支持的用户技能目录；不修改 Harness 源码，也不替代官方 Skill 注册、发现、加载和调用链路。
 
+项目主页：[GitHub](https://github.com/mhdfy1988/dsh-skill-manager)；正式安装包：[Releases](https://github.com/mhdfy1988/dsh-skill-manager/releases)。
+
 ## 第一版能力
 
-- 在“设置 → 技能”查看当前 Host 目录可见的 Skill、来源、提供器和调用策略。
+- 在“设置 → 技能”查看当前选中会话通过官方 `skill.list` 返回的可调用 Skill。
 - 从本地文件夹或 ZIP 安装一个包含 `SKILL.md` 的 Skill 包。
 - 更新、启用、停用和卸载由本管理器安装的 Skill。
-- 其他来源的 Skill 只读显示，没有管理按钮。
+- 会话可用 Skill 与管理器拥有的用户 Skill 分区显示，不混淆“当前可调用”和“文件已启用”。
 - 安装拒绝同名覆盖；更新先备份旧版本，再替换新版本。
 - 卸载把文件移入管理器回收区，不直接永久删除。
 - 官方文件系统 Skill 提供器负责热刷新；普通 Skill 操作不修改 Profile，也不要求重启 Harness。
 
 ## 边界
 
-管理器只拥有带 `.dsh-skill-manager.json` 标记的 Skill 目录。项目 Skill、手工安装的用户 Skill、`.agents` Skill、运行时 Skill、内置 Skill 和其他插件提供的 Skill 都不属于管理器，始终只读。Web 设置页没有某个会话的 Agent 作用域，因此第一版不会声称已经枚举所有工作区 Skill；具体会话最终使用哪个同名 Skill，仍以官方 Skill 目录在该会话中的结果为准。
+管理器只拥有带 `.dsh-skill-manager.json` 标记的 Skill 目录。项目 Skill、手工安装的用户 Skill、`.agents` Skill、预设内置 Skill 和其他插件提供的 Skill 都不属于管理器。页面的“当前会话可用技能”直接复用 Harness 官方会话级目录，只读展示；“管理器拥有的用户技能”只展示管理器可以安全执行生命周期操作的目录。
+
+“用户目录已启用”表示文件位于 `<DSH_HOME>\skills`，不等于它一定在每个会话中胜出。项目或预设中的同名 Skill 仍可能按官方优先级覆盖它；以页面上当前会话区的结果为准。
 
 安装管理器插件本身仍使用 Harness 官方的 `dsh plugin` 流程，并在安装、更新或移除插件后重启 Harness。管理器界面不会调用 `dsh plugin add/remove`，也不会修改 Profile 的 `package.json`。
 
@@ -31,7 +35,7 @@ npm.cmd pack --pack-destination artifacts
 使用正式插件流程安装到 Web Profile：
 
 ```powershell
-dsh plugin --profile web add D:\deepseek\dsh-skill-manager\artifacts\dsh-skill-manager-0.1.0.tgz
+dsh plugin --profile web add D:\deepseek\dsh-skill-manager\artifacts\dsh-skill-manager-0.1.4.tgz
 ```
 
 重启 `dsh web` 后，打开“设置 → 技能”。完整安装、更新、卸载和使用步骤见 [使用手册](docs/usage.md)。
@@ -74,7 +78,7 @@ node scripts/build.mjs
 
 - GitHub 地址安装、在线市场和自动更新源。
 - 管理器回收区与备份区的图形化恢复界面。
-- 跨所有历史工作区枚举项目级 Skill；页面展示当前 Host 全局目录与官方全局作用域可见目录。
+- 跨所有历史会话批量枚举 Skill；页面只查询当前选中的普通会话。
 - 管理任意 Harness 插件或替代官方 Skill 功能。
 
 ## License

@@ -8,17 +8,17 @@
 
 ```text
 设置页 Client UI
-        │ 同源 HTTP
-        ▼
-dsh-skill-manager Host
-        │ 只操作管理器拥有的目录
-        ▼
-<DSH_HOME>/skills  ── watcher ──> 官方 dsh-skill-filesystem
-        │                              │
-        └──────────────────────────────> 官方 ctx.skills / ui-skill / tool-skill
+        ├─ 当前 sessionId ──> 官方 skill.list RPC ──> 会话 Agent Skill 目录（只读）
+        │
+        └─ 同源 HTTP ──> dsh-skill-manager Host
+                              │ 只操作管理器拥有的目录
+                              ▼
+                    <DSH_HOME>/skills ── watcher ──> 官方 dsh-skill-filesystem
 ```
 
-管理器 Bundle 只插入一个 Host 插件行。清单中的 `dsh.client` 让同一个 npm 包贡献设置页 Client 模块。Host 注入官方 `skills` 与 `webServer` 服务：`skills` 用于读取当前官方全局作用域快照，`webServer` 提供同源管理 API。Web Profile 把文件系统 Skill 提供器挂在各 Agent 预设作用域中，设置页本身没有某个会话的作用域，因此管理器还会只读扫描 `<DSH_HOME>/skills`，确保手工安装的用户 Skill 仍可见；这只是目录展示适配，不注册或替代 SkillProvider。
+管理器 Bundle 只插入一个 Host 插件行。清单中的 `dsh.client` 让同一个 npm 包贡献设置页 Client 模块。Host 只注入 `webServer`，提供管理器自有目录的同源生命周期 API；它不读取或重建官方 Skill 注册表。
+
+设置页通过运行时的 `useSessions` 标准状态获得当前 `sessionId`，再调用与官方斜杠菜单相同的 `skill.list({ sessionId })` RPC。Harness Host 根据会话头解析工作区和 Agent 预设，并由官方 Skill 提供器完成发现、优先级与过滤。管理器只渲染返回结果，不扫描 `.agents`、项目目录或预设私有目录。
 
 ## 所有权
 
@@ -76,11 +76,13 @@ dsh-skill-manager Host
 
 ## 作用域边界
 
-设置页是 Host 全局页面，不绑定当前会话的 Cordis Agent 作用域。管理器可以准确展示和管理 `<DSH_HOME>/skills`，也会合并官方全局 `ctx.skills` 快照；它不会遍历所有工作区或伪造项目级优先级结论。活动目录中没有已知全局冲突的管理器 Skill 显示为“已启用”，但某个会话仍可能由官方优先级规则选中同名项目 Skill。会话目录、斜杠菜单、模型加载和最终胜出项始终由官方 `dsh-skill` 与 `dsh-skill-filesystem` 决定。
+设置页本身仍是 Root 作用域，但运行时向所有 Root 页面提供当前会话选择状态。管理器只用 `sessionId` 地址官方 RPC，不向 Host 提交原始工作区路径，也不自行创建或恢复 Agent。没有选中会话时，当前会话区保持空状态；它不会退回全局扫描或把用户目录误称为“当前可用”。
+
+官方 `skill.list` 返回当前会话可由用户手动调用的目录，并标明其中哪些也可由模型调用。它不等价于扫描全部历史工作区，也不承诺展示仅供模型内部使用而禁止用户调用的条目。斜杠菜单、提示词加载和最终同名胜出项始终由官方 `dsh-skill`、`dsh-skill-filesystem` 与 Agent 预设决定。
 
 ## 第一版后续项
 
 - GitHub/URL 安装来源和签名或校验值。
 - 备份、回收区的恢复与保留策略 UI。
-- 按当前工作区查询项目级 Skill 的会话上下文。
+- 跨历史会话的批量目录审计。
 - 更细的安装包预检报告和差异预览。

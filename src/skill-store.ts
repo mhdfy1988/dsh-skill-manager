@@ -2,8 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises'
-import { dirname, join, relative, resolve, sep } from 'node:path'
-import type { SkillDefinition, SkillRegistry, SkillSummary } from '@deepseek-ai/dsh-skill'
+import { join, relative, resolve, sep } from 'node:path'
 import {
   extractArchive,
   readOwnership,
@@ -32,7 +31,7 @@ export class SkillStore {
   private readonly backupRoot: string
   private readonly trashRoot: string
 
-  constructor(private readonly skills: SkillRegistry, dshHome: string) {
+  constructor(dshHome: string) {
     this.activeRoot = join(resolve(dshHome), 'skills')
     this.managerRoot = join(resolve(dshHome), 'skill-manager')
     this.disabledRoot = join(this.managerRoot, 'disabled')
@@ -49,36 +48,15 @@ export class SkillStore {
 
   async list(): Promise<SkillManagerSnapshot> {
     await this.initialize()
-    const observed = await this.skills.snapshot()
     const activeManaged = await this.scanManaged(this.activeRoot)
     const disabledManaged = await this.scanManaged(this.disabledRoot)
-    const localExternal = await this.scanUnmanaged(this.activeRoot)
-    const activeByPath = new Map(activeManaged.map(bundle => [resolve(bundle.root), bundle]))
-    const represented = new Set<string>()
-    const representedRoots = new Set<string>()
-    const winningNames = new Set(observed.skills.map(skill => skill.name))
-    const items: SkillManagerItem[] = []
-    for (const summary of observed.skills) {
-      const definition = await this.skills.get(summary.name)
-      const path = definition?.path
-      if (path !== undefined) representedRoots.add(resolve(dirname(path)))
-      const bundle = path === undefined ? undefined : activeByPath.get(resolve(dirname(path)))
-      if (bundle !== undefined) represented.add(bundle.record.name)
-      items.push(this.fromSummary(summary, definition, bundle))
-    }
-    for (const bundle of activeManaged) {
-      if (represented.has(bundle.record.name)) continue
-      items.push(await this.fromManagedBundle(bundle, 'active', !winningNames.has(bundle.record.name)))
-    }
-    for (const external of localExternal) {
-      if (representedRoots.has(resolve(external.root))) continue
-      items.push(this.fromLocalExternal(external.bundle, !winningNames.has(external.bundle.name)))
-    }
-    for (const bundle of disabledManaged) items.push(await this.fromManagedBundle(bundle, 'disabled', false))
+    const items = await Promise.all([
+      ...activeManaged.map(async bundle => await this.fromManagedBundle(bundle, 'active')),
+      ...disabledManaged.map(async bundle => await this.fromManagedBundle(bundle, 'disabled')),
+    ])
     items.sort((left, right) => left.name.localeCompare(right.name) || left.status.localeCompare(right.status))
     return {
-      skills: items,
-      complete: observed.complete,
+      managedSkills: items,
       activeRoot: this.activeRoot,
       disabledRoot: this.disabledRoot,
     }
@@ -103,7 +81,7 @@ export class SkillStore {
       })
       await rename(staged.bundle.root, activeTarget)
       return {
-        skill: await this.fromManagedBundle({ root: activeTarget, record: (await this.requireManaged(activeTarget)) }, 'active', true),
+        skill: await this.fromManagedBundle({ root: activeTarget, record: (await this.requireManaged(activeTarget)) }, 'active'),
         message: `已安装 ${staged.bundle.name}。`,
       }
     } finally {
@@ -118,7 +96,7 @@ export class SkillStore {
     if (await exists(target)) throw new SkillBundleError(`停用目录中已经存在 ${name}。`)
     await rename(source, target)
     return {
-      skill: await this.fromManagedBundle({ root: target, record }, 'disabled', false),
+      skill: await this.fromManagedBundle({ root: target, record }, 'disabled'),
       message: `已停用 ${name}；官方 Skill 扫描目录中不再包含它。`,
     }
   }
@@ -130,7 +108,7 @@ export class SkillStore {
     if (await exists(target)) throw new SkillBundleError(`启用目录中已经存在 ${name}。`)
     await rename(source, target)
     return {
-      skill: await this.fromManagedBundle({ root: target, record }, 'active', true),
+      skill: await this.fromManagedBundle({ root: target, record }, 'active'),
       message: `已启用 ${name}。`,
     }
   }
@@ -150,8 +128,6 @@ export class SkillStore {
         source: 'manager-trash',
         provider: 'dsh-skill-manager',
         status: 'disabled',
-        managed: true,
-        effective: false,
         modelInvocable: false,
         userInvocable: false,
         path: target,
@@ -191,7 +167,6 @@ export class SkillStore {
         skill: await this.fromManagedBundle(
           { root: current, record: await this.requireManaged(current) },
           current === active ? 'active' : 'disabled',
-          current === active,
         ),
         message: `已更新 ${name}；上一版保存在管理器备份目录。`,
       }
@@ -227,48 +202,9 @@ export class SkillStore {
     return result
   }
 
-  private async scanUnmanaged(root: string): Promise<Array<{ root: string; bundle: Awaited<ReturnType<typeof validateSkillBundle>> }>> {
-    const result: Array<{ root: string; bundle: Awaited<ReturnType<typeof validateSkillBundle>> }> = []
-    for (const entry of await readdir(root, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue
-      const bundleRoot = join(root, entry.name)
-      if (await readOwnership(bundleRoot) !== undefined) continue
-      try {
-        result.push({ root: bundleRoot, bundle: await validateSkillBundle(bundleRoot) })
-      } catch (error) {
-        if (!(error instanceof SkillBundleError)) throw error
-      }
-    }
-    return result
-  }
-
-  private fromSummary(
-    summary: SkillSummary,
-    definition: SkillDefinition | undefined,
-    bundle: ManagedBundle | undefined,
-  ): SkillManagerItem {
-    return {
-      name: summary.name,
-      description: summary.description,
-      source: summary.source,
-      provider: summary.provider,
-      status: bundle === undefined ? 'external' : 'active',
-      managed: bundle !== undefined,
-      effective: true,
-      modelInvocable: summary.invocation.modelInvocable,
-      userInvocable: summary.invocation.userInvocable,
-      ...(definition?.path === undefined ? {} : { path: definition.path }),
-      ...(bundle === undefined ? {} : {
-        installedAt: bundle.record.installedAt,
-        updatedAt: bundle.record.updatedAt,
-      }),
-    }
-  }
-
   private async fromManagedBundle(
     bundle: ManagedBundle,
     status: 'active' | 'disabled',
-    effective: boolean,
   ): Promise<SkillManagerItem> {
     const parsed = await validateSkillBundle(bundle.root)
     return {
@@ -277,31 +213,11 @@ export class SkillStore {
       source: status === 'active' ? 'user-dsh' : 'manager-disabled',
       provider: 'filesystem',
       status,
-      managed: true,
-      effective,
       modelInvocable: parsed.modelInvocable,
       userInvocable: parsed.userInvocable,
       path: join(bundle.root, 'SKILL.md'),
       installedAt: bundle.record.installedAt,
       updatedAt: bundle.record.updatedAt,
-    }
-  }
-
-  private fromLocalExternal(
-    bundle: Awaited<ReturnType<typeof validateSkillBundle>>,
-    effective: boolean,
-  ): SkillManagerItem {
-    return {
-      name: bundle.name,
-      description: bundle.description,
-      source: 'user-dsh',
-      provider: 'filesystem',
-      status: 'external',
-      managed: false,
-      effective,
-      modelInvocable: bundle.modelInvocable,
-      userInvocable: bundle.userInvocable,
-      path: join(bundle.root, 'SKILL.md'),
     }
   }
 

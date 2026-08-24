@@ -1,4 +1,4 @@
 - insert:
     - id: skill-manager
       name: 'dsh-skill-manager'
-      inject: [skills, webServer]
+      inject: [webServer]

@@ -3,7 +3,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
-import type {} from '@deepseek-ai/dsh-skill'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import z from '@deepseek-ai/schemastery'
 import { SkillBundleError } from './skill-bundle.ts'
@@ -16,7 +15,7 @@ export { SkillStore } from './skill-store.ts'
 export { SkillBundleError, validateSkillBundle } from './skill-bundle.ts'
 
 export const name = 'skill-manager'
-export const inject = ['skills', 'webServer']
+export const inject = ['webServer']
 
 export interface Config {
   dshHome?: string
@@ -33,7 +32,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   if (!Number.isSafeInteger(maxArchiveBytes) || maxArchiveBytes < 1) {
     throw new TypeError('skill-manager: maxArchiveBytes must be a positive safe integer')
   }
-  const store = new SkillStore(ctx.skills, resolveDshHome(config.dshHome))
+  const store = new SkillStore(resolveDshHome(config.dshHome))
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: SKILL_MANAGER_ROUTE,
